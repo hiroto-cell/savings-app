@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>貯金アプリ</title>
+<meta name="theme-color" content="#0f4c3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="貯金">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, quick, personal money tool
+   IDEA: a bank passbook — one card, one tap per line
+   PICTURE: the month's balance card + five big category keys
+   COLOUR/TYPE: deep forest green ground, white card, coral accent for spending; Zen Kaku Gothic + Inter numerals
+   LAYOUT: one column, keys within thumb reach, keypad as bottom sheet */
+:root{color-scheme:light dark;
+--bg:light-dark(#0f4c3a,#08261d);--card:light-dark(#ffffff,#122e25);--ink:light-dark(#14211c,#e8f2ed);
+--sub:light-dark(#5d6f67,#9db5aa);--line:light-dark(#e3ebe7,#1f4237);--in:light-dark(#0f7a55,#4fd1a0);
+--out:light-dark(#d9534a,#ff8a7f);--sav:light-dark(#2b6cb0,#7fb6ff);--key:light-dark(#f2f6f4,#183a2f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;
+padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:480px;margin:0 auto;padding:16px 16px 40px}
+.num{font-family:Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+header{display:flex;align-items:center;justify-content:space-between;color:#fff;margin-bottom:12px}
+header h1{font-size:20px;margin:0;font-weight:900}
+.nav{display:flex;align-items:center;gap:4px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
+.ib{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff;font-size:20px}
+.ib:active{background:#ffffff22}
+.card{background:var(--card);border-radius:20px;padding:18px;box-shadow:0 10px 30px #0003}
+.bal small{color:var(--sub);font-size:14px}
+.bal .big{font-size:clamp(36px,11vw,48px);font-weight:800;line-height:1.1;margin:2px 0 12px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.row3 div{font-size:13px;color:var(--sub)}.row3 b{display:block;font-size:16px;color:var(--ink)}
+.tot{margin-top:10px;font-size:13px;color:var(--sub);display:flex;justify-content:space-between}
+.tcard{padding:6px 18px}
+.tr{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.tr:last-child{border:0}.tr span{color:var(--sub);font-size:14px}.tr b{font-size:17px}
+.tr.sum span{color:var(--ink);font-weight:700}.tr.sum b{font-size:20px;font-weight:800}
+.k.add{background:transparent;border:2px dashed #ffffff66;color:#fff;box-shadow:none;align-items:center;justify-content:center;flex-direction:row;font-weight:700}
+.nm{flex:1;font:700 17px "Zen Kaku Gothic New",sans-serif;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--key);color:var(--ink);margin-right:8px}
+.rm{width:100%;min-height:44px;margin-top:6px;color:var(--out);font-weight:700}
+.set .r label.sm{font-weight:500}
+.memo{width:100%;margin-top:10px;font:16px "Zen Kaku Gothic New",sans-serif;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--key);color:var(--ink)}
+.k .mm{font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;margin-top:-2px}
+.keys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.k{background:var(--card);border-radius:18px;padding:14px;text-align:left;min-height:88px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 4px 14px #0002;position:relative}
+.k:active{transform:scale(.97)}
+.k.wide{grid-column:1/-1;min-height:72px;flex-direction:row;align-items:center}
+.k .t{font-weight:700;font-size:17px;display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.k .v{font-size:15px;color:var(--sub)}
+.badge{position:absolute;top:10px;right:10px;font-size:11px;padding:2px 8px;border-radius:99px;background:var(--key);color:var(--sub)}
+h2{font-size:15px;color:#d6ebe2;margin:20px 4px 8px;font-weight:700}
+.list{background:var(--card);border-radius:18px;overflow:hidden}
+.it{display:flex;align-items:center;gap:10px;padding:12px 8px 12px 14px;border-bottom:1px solid var(--line)}
+.it:last-child{border:0}.it .d{color:var(--sub);font-size:13px;width:3.2em}.it .c{flex:1}
+.it .c em{font-style:normal;font-size:11px;color:var(--sub);margin-left:6px}
+.it .del{width:40px;height:40px;color:var(--sub);border-radius:10px}
+.empty{padding:24px;text-align:center;color:var(--sub)}
+.note{color:#bcd8cc;font-size:13px;text-align:center;margin-top:14px}
+.note button{text-decoration:underline;color:#fff;min-height:44px}
+/* sheet */
+.mask{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;justify-content:center;z-index:9}
+.mask.on{display:flex}
+.sheet{background:var(--card);width:100%;max-width:480px;border-radius:24px 24px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));animation:up .18s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+@media(prefers-reduced-motion:reduce){.sheet{animation:none}}
+.sh{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:17px}
+.amt{font-size:44px;font-weight:800;text-align:right;padding:8px 4px 12px;border-bottom:2px solid var(--line);margin-bottom:12px;overflow:hidden}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pad button{height:58px;border-radius:14px;background:var(--key);font:700 24px Inter,sans-serif}
+.pad button:active{filter:brightness(.92)}
+.save{width:100%;height:58px;border-radius:16px;margin-top:10px;color:#fff;font-weight:900;font-size:18px}
+.save:disabled{opacity:.4}
+.set .r{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.set .r label{flex:1;font-weight:700}
+.set input[type=number]{width:120px;font:16px Inter,sans-serif;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--key);color:var(--ink);text-align:right}
+.seg{display:flex;background:var(--key);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;height:40px;border-radius:9px;font-weight:700}
+.seg button.on{background:var(--card);box-shadow:0 1px 4px #0002}
+.hint{font-size:13px;color:var(--sub);margin:10px 0 0}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#14211c;color:#fff;padding:10px 10px 10px 16px;border-radius:14px;display:none;align-items:center;gap:12px;z-index:10;box-shadow:0 6px 20px #0005}
+.toast.on{display:flex}.toast{width:max-content;max-width:calc(100vw - 32px)}.toast button{white-space:nowrap;color:#7fe0b8;font-weight:700;min-height:40px;padding:0 10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="nav">
+      <button class="ib" id="prev" aria-label="前の月">‹</button>
+      <h1 id="month"></h1>
+      <button class="ib" id="next" aria-label="次の月">›</button>
+    </div>
+    <button class="ib" id="gear" aria-label="固定費の設定">⚙︎</button>
+  </header>
+
+  <section class="card bal" aria-live="polite">
+    <small>今月の残り（収入 − 支出 − 貯金）</small>
+    <div class="big num" id="bal"></div>
+    <div class="row3">
+      <div>収入<b class="num" id="sIn"></b></div>
+      <div>支出<b class="num" id="sOut"></b></div>
+      <div>貯金<b class="num" id="sSav"></b></div>
+    </div>
+  </section>
+
+  <div class="keys" id="keys"></div>
+
+  <h2 id="totH">これまでのトータル</h2>
+  <section class="card tcard">
+    <div class="tr"><span>収入</span><b class="num" id="tIn" style="color:var(--in)"></b></div>
+    <div class="tr"><span>支出</span><b class="num" id="tOut" style="color:var(--out)"></b></div>
+    <div class="tr"><span>貯金</span><b class="num" id="tSav" style="color:var(--sav)"></b></div>
+  </section>
+  <p class="note" id="note"></p>
+</div>
+
+<div class="mask" id="mIn"><div class="sheet" role="dialog" aria-modal="true" aria-label="金額の入力">
+  <div class="sh"><span id="inT"></span><button class="ib" style="color:inherit" data-close aria-label="閉じる">✕</button></div>
+  <input class="memo" id="memo" maxlength="40" placeholder="メモ（任意）" aria-label="メモ">
+  <div class="amt num" id="amt">0</div>
+  <div class="pad" id="pad"></div>
+  <button class="save" id="save">保存</button>
+  <button class="rm" id="rm">この枠を削除</button>
+</div></div>
+
+<div class="mask" id="mSet"><div class="sheet set" role="dialog" aria-modal="true" aria-labelledby="setT">
+  <div class="sh"><span id="setT">固定費の設定</span><button class="ib" style="color:inherit" data-close aria-label="閉じる">✕</button></div>
+  <div id="fixRows"></div>
+  <p class="hint">金額を入れた枠は、毎月27日に自動で入力。空欄なら固定なし。給料・家賃光熱費は毎回入力。</p>
+  <div class="r"><label>通貨</label><div class="seg" id="cur"><button data-c="THB">バーツ ฿</button><button data-c="JPY">円 ¥</button></div></div>
+  <button class="save" id="setSave" style="background:var(--in)">保存</button>
+</div></div>
+
+<div class="toast" id="toast"><span id="tMsg"></span><button id="undo">元に戻す</button></div>
+
+<script>
+{
+const CATS={
+ salary:{name:'給料',type:'in',col:'var(--in)',fx:false},
+ saving:{name:'貯金',type:'sav',col:'var(--sav)',fx:true},
+ remit:{name:'日本送金',type:'out',col:'var(--out)',fx:true},
+ rent:{name:'家賃・光熱費',type:'out',col:'var(--out)',fx:false},
+ misc:{name:'その他雑費',type:'out',col:'var(--out)',fx:true}};
+const $=id=>document.getElementById(id);
+const KEY='savings-app-v2';
+const uid=()=>Math.random().toString(36).slice(2,9);
+const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+const today=new Date(), NOW=ym(today);
+const addM=(k,n)=>{const [y,m]=k.split('-').map(Number);return ym(new Date(y,m-1+n,1))};
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}};
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const base=()=>[{key:'salary',cat:'salary'},{key:'saving',cat:'saving'},{key:'remit',cat:'remit'},{key:'rent',cat:'rent'},{key:'misc',cat:'misc'}];
+
+function sample(){
+  const pm=addM(NOW,-1);
+  const mk=(vals,extra)=>{const b=base().map(x=>({...x,amt:vals[x.key]||0}));return b.concat(extra)};
+  return {cur:'THB',fixed:{saving:10000},lastAuto:pm,sample:true,months:{
+    [pm]:{boxes:mk({salary:54320,saving:10000,remit:15000,rent:13480,misc:2400},[{key:'m2',cat:'misc',amt:600}])},
+    [NOW]:{boxes:mk({misc:1170},[{key:'m2',cat:'misc',amt:0}])}}};
+}
+let S=load()||{cur:'THB',fixed:{},months:{},lastAuto:addM(NOW,today.getDate()>=27?0:-1)};
+/* 旧サンプルの携帯代を削除・枠名をリセット */
+if(S.fixed)delete S.fixed.phone;
+for(const k in S.months){S.months[k].boxes=S.months[k].boxes.filter(b=>b.key!=='phone');S.months[k].boxes.forEach(b=>delete b.name)}
+try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+
+/* 月の枠：無ければ直前の月の並びを金額0でコピー */
+function layout(k){
+  if(S.months[k])return S.months[k].boxes;
+  const prev=Object.keys(S.months).filter(x=>x<k).sort().pop();
+  const src=prev?S.months[prev].boxes:base();
+  return src.map(b=>({key:b.key,cat:b.cat,amt:0}));
+}
+function ensure(k){if(!S.months[k])S.months[k]={boxes:layout(k)};return S.months[k].boxes}
+
+/* 27日の自動入力 */
+function autoFixed(){
+  if(!S.lastAuto)S.lastAuto=today.getDate()>=27?addM(NOW,-1):addM(NOW,-1);
+  let n=0;
+  for(let k=addM(S.lastAuto,1);k<=NOW;k=addM(k,1)){
+    if(k===NOW&&today.getDate()<27)break;
+    for(const b of ensure(k)){const f=CATS[b.cat].fx?(+S.fixed[b.key]||0):0;if(f&&!b.amt){b.amt=f;b.auto=true;n++}}
+    S.lastAuto=k;
+  }
+  store(); if(n)toast(`固定費 ${n}件を自動入力`);
+}
+
+let view=NOW;
+const sym=()=>S.cur==='JPY'?'¥':'฿';
+const fmt=n=>(n<0?'−':'')+sym()+Math.abs(n).toLocaleString('ja-JP');
+const nameOf=(b,bs)=>b.cat==='misc'?'その他雑費'+(bs.filter(x=>x.cat==='misc').indexOf(b)+1):CATS[b.cat].name;
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sumBy=(bs,t)=>bs.filter(b=>CATS[b.cat].type===t).reduce((s,b)=>s+(+b.amt||0),0);
+
+function render(){
+  const [y,m]=view.split('-');
+  $('month').textContent=`${+y}年${+m}月`;
+  const bs=layout(view);
+  const inc=sumBy(bs,'in'),out=sumBy(bs,'out'),sav=sumBy(bs,'sav');
+  $('bal').textContent=fmt(inc-out-sav);$('bal').style.color=inc-out-sav<0?'var(--out)':'';
+  $('sIn').textContent=fmt(inc);$('sOut').textContent=fmt(out);$('sSav').textContent=fmt(sav);
+  $('keys').innerHTML=bs.map((b,i)=>{const c=CATS[b.cat],fx=c.fx&&S.fixed[b.key];
+    return `<button class="k${b.cat==='salary'?' wide':''}" data-i="${i}">
+      ${fx?'<span class="badge">固定</span>':''}
+      <span class="t"><span class="dot" style="background:${c.col}"></span>${esc(nameOf(b,bs))}</span>
+      ${b.memo?`<span class="mm">${esc(b.memo)}</span>`:''}
+      <span class="v num"${b.amt?` style="color:var(--ink);font-weight:700"`:''}>${b.amt?fmt(b.amt):'未入力'}</span></button>`}).join('')
+    +'<button class="k add" id="addBox">＋ その他雑費を追加</button>';
+  const all=Object.values(S.months).flatMap(x=>x.boxes);
+  $('tIn').textContent=fmt(sumBy(all,'in'));$('tOut').textContent=fmt(sumBy(all,'out'));$('tSav').textContent=fmt(sumBy(all,'sav'));
+  const first=Object.keys(S.months).filter(k=>S.months[k].boxes.some(b=>b.amt)).sort()[0];
+  $('totH').textContent=first?`これまでのトータル（${+first.slice(0,4)}年${+first.slice(5)}月〜）`:'これまでのトータル';
+  $('note').innerHTML=S.sample?'サンプルデータを表示中 <button id="clr">消して使い始める</button>':'';
+}
+
+/* 入力シート：枠の数値を上書き */
+let cur=null,val='',fresh=true;
+const PAD=['1','2','3','4','5','6','7','8','9','00','0','⌫'];
+$('pad').innerHTML=PAD.map(p=>`<button data-p="${p}" aria-label="${p==='⌫'?'1文字消す':p}">${p}</button>`).join('');
+function openIn(i){
+  const bs=layout(view),b=bs[i];cur={i,b};
+  $('inT').textContent=nameOf(b,bs);
+  $('rm').style.display=b.cat==='misc'?'':'none';
+  $('memo').style.display=b.cat==='misc'?'':'none';$('memo').value=b.memo||'';
+  const f=CATS[b.cat].fx?(+S.fixed[b.key]||0):0;
+  val=String(b.amt||f||'');fresh=true;
+  $('save').style.background=CATS[b.cat].col;showAmt();$('mIn').classList.add('on');
+}
+function showAmt(){$('amt').textContent=sym()+(+val||0).toLocaleString('ja-JP')}
+function press(p){
+  if(p==='⌫'){val=fresh?'':val.slice(0,-1)}
+  else{if(fresh)val='';if(val.length<9)val=(val+p).replace(/^0+/,'')}
+  fresh=false;showAmt();
+}
+$('pad').onclick=e=>{const p=e.target.dataset.p;if(p)press(p)};
+$('save').onclick=()=>{
+  const bs=ensure(view),b=bs[cur.i],before={...b};
+  b.amt=+val||0;b.auto=false;
+  if(b.cat==='misc'){const m=$('memo').value.trim();if(m)b.memo=m;else delete b.memo}
+  store();close();render();
+  toast(`${nameOf(b,bs)} ${b.amt?fmt(b.amt):'未入力'} に更新`,()=>{Object.assign(b,before)});
+};
+$('rm').onclick=()=>{
+  const bs=ensure(view),i=cur.i,nm=nameOf(bs[i],bs),[rmv]=bs.splice(i,1);store();close();render();
+  toast(`${nm} の枠を削除`,()=>bs.splice(i,0,rmv));
+};
+document.addEventListener('click',e=>{
+  if(e.target.closest('#addBox')){
+    const bs=ensure(view);
+    bs.push({key:uid(),cat:'misc',amt:0});store();render();openIn(bs.length-1);return}
+  const k=e.target.closest('[data-i]');if(k&&k.closest('#keys'))return openIn(+k.dataset.i);
+  if(e.target.id==='clr'){S={cur:S.cur,fixed:{},months:{},lastAuto:addM(NOW,today.getDate()>=27?0:-1)};store();render();openSet()}
+});
+
+/* 固定費の設定（今月の枠ごと） */
+let tmpCur;
+function openSet(){
+  const all=layout(view),bs=all.filter(b=>CATS[b.cat].fx);
+  $('fixRows').innerHTML=bs.map(b=>`<div class="r"><label for="f_${b.key}">${esc(nameOf(b,all))}</label>
+   <input type="number" inputmode="numeric" id="f_${b.key}" data-k="${b.key}" min="0" placeholder="なし" value="${S.fixed[b.key]||''}"></div>`).join('');
+  setCur(S.cur);$('mSet').classList.add('on');
+}
+function setCur(c){tmpCur=c;for(const b of $('cur').children)b.classList.toggle('on',b.dataset.c===c)}
+$('cur').onclick=e=>{if(e.target.dataset.c)setCur(e.target.dataset.c)};
+$('setSave').onclick=()=>{
+  for(const inp of $('fixRows').querySelectorAll('input')){const v=Math.max(0,Math.round(+inp.value||0));if(v)S.fixed[inp.dataset.k]=v;else delete S.fixed[inp.dataset.k]}
+  S.cur=tmpCur;store();close();render();toast('設定を保存');
+};
+
+/* 共通 */
+function close(){document.querySelectorAll('.mask').forEach(m=>m.classList.remove('on'))}
+document.querySelectorAll('.mask').forEach(m=>m.onclick=e=>{if(e.target===m||e.target.closest('[data-close]'))close()});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')close();
+  if($('mIn').classList.contains('on')&&e.target.id!=='memo'){
+    if(/^[0-9]$/.test(e.key))press(e.key);
+    if(e.key==='Backspace')press('⌫');
+    if(e.key==='Enter')$('save').click();
+  }});
+let undoFn=null,tt;
+function toast(msg,fn){$('tMsg').textContent=msg;$('undo').style.display=fn?'':'none';undoFn=fn||null;
+  $('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),4000)}
+$('undo').onclick=()=>{if(undoFn){undoFn();store();render()}$('toast').classList.remove('on')};
+$('gear').onclick=openSet;
+$('prev').onclick=()=>{view=addM(view,-1);render()};
+$('next').onclick=()=>{view=addM(view,1);render()};
+
+autoFixed();render();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){autoFixed();render()}});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
