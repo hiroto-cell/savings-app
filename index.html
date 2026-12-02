@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>貯金アプリ</title>
 <meta name="theme-color" content="#0f4c3a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -25,7 +25,9 @@
 --sub:light-dark(#5d6f67,#9db5aa);--line:light-dark(#e3ebe7,#1f4237);--in:light-dark(#0f7a55,#4fd1a0);
 --out:light-dark(#d9534a,#ff8a7f);--sav:light-dark(#2b6cb0,#7fb6ff);--key:light-dark(#f2f6f4,#183a2f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0;touch-action:manipulation}
+html,body{-webkit-text-size-adjust:100%}
+.k .fr{font-size:12px;color:var(--sub);margin-top:-2px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;
 padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .wrap{max-width:480px;margin:0 auto;padding:16px 16px 40px}
@@ -106,12 +108,12 @@ h2{font-size:15px;color:#d6ebe2;margin:20px 4px 8px;font-weight:700}
   </header>
 
   <section class="card bal" aria-live="polite">
-    <small>今月の残り（収入 − 支出 − 貯金）</small>
+    <small>今月の残り（収入 − 支出 − 貯金）※日本送金は貯金から引く</small>
     <div class="big num" id="bal"></div>
     <div class="row3">
       <div>収入<b class="num" id="sIn"></b></div>
       <div>支出<b class="num" id="sOut"></b></div>
-      <div>貯金<b class="num" id="sSav"></b></div>
+      <div>貯金（送金後）<b class="num" id="sSav"></b></div>
     </div>
   </section>
 
@@ -121,7 +123,7 @@ h2{font-size:15px;color:#d6ebe2;margin:20px 4px 8px;font-weight:700}
   <section class="card tcard">
     <div class="tr"><span>収入</span><b class="num" id="tIn" style="color:var(--in)"></b></div>
     <div class="tr"><span>支出</span><b class="num" id="tOut" style="color:var(--out)"></b></div>
-    <div class="tr"><span>貯金</span><b class="num" id="tSav" style="color:var(--sav)"></b></div>
+    <div class="tr"><span>貯金（送金後）</span><b class="num" id="tSav" style="color:var(--sav)"></b></div>
   </section>
   <p class="note" id="note"></p>
 </div>
@@ -150,7 +152,7 @@ h2{font-size:15px;color:#d6ebe2;margin:20px 4px 8px;font-weight:700}
 const CATS={
  salary:{name:'給料',type:'in',col:'var(--in)',fx:false},
  saving:{name:'貯金',type:'sav',col:'var(--sav)',fx:true},
- remit:{name:'日本送金',type:'out',col:'var(--out)',fx:true},
+ remit:{name:'日本送金',type:'rem',col:'var(--sav)',fx:true},
  rent:{name:'家賃・光熱費',type:'out',col:'var(--out)',fx:false},
  misc:{name:'その他雑費',type:'out',col:'var(--out)',fx:true}};
 const $=id=>document.getElementById(id);
@@ -202,19 +204,22 @@ const sym=()=>S.cur==='JPY'?'¥':'฿';
 const fmt=n=>(n<0?'−':'')+sym()+Math.abs(n).toLocaleString('ja-JP');
 const nameOf=(b,bs)=>b.cat==='misc'?'その他雑費'+(bs.filter(x=>x.cat==='misc').indexOf(b)+1):CATS[b.cat].name;
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const sumBy=(bs,t)=>bs.filter(b=>CATS[b.cat].type===t).reduce((s,b)=>s+(+b.amt||0),0);
+const sumT=(bs,t)=>bs.filter(b=>CATS[b.cat].type===t).reduce((s,b)=>s+(+b.amt||0),0);
+/* 日本送金は貯金から引く */
+const sumBy=(bs,t)=>t==='sav'?sumT(bs,'sav')-sumT(bs,'rem'):sumT(bs,t);
 
 function render(){
   const [y,m]=view.split('-');
   $('month').textContent=`${+y}年${+m}月`;
   const bs=layout(view);
-  const inc=sumBy(bs,'in'),out=sumBy(bs,'out'),sav=sumBy(bs,'sav');
-  $('bal').textContent=fmt(inc-out-sav);$('bal').style.color=inc-out-sav<0?'var(--out)':'';
+  const inc=sumBy(bs,'in'),out=sumBy(bs,'out'),sav=sumBy(bs,'sav'),left=inc-out-sumT(bs,'sav');
+  $('bal').textContent=fmt(left);$('bal').style.color=left<0?'var(--out)':'';
   $('sIn').textContent=fmt(inc);$('sOut').textContent=fmt(out);$('sSav').textContent=fmt(sav);
   $('keys').innerHTML=bs.map((b,i)=>{const c=CATS[b.cat],fx=c.fx&&S.fixed[b.key];
     return `<button class="k${b.cat==='salary'?' wide':''}" data-i="${i}">
       ${fx?'<span class="badge">固定</span>':''}
       <span class="t"><span class="dot" style="background:${c.col}"></span>${esc(nameOf(b,bs))}</span>
+      ${b.cat==='remit'?'<span class="fr">貯金から引く</span>':''}
       ${b.memo?`<span class="mm">${esc(b.memo)}</span>`:''}
       <span class="v num"${b.amt?` style="color:var(--ink);font-weight:700"`:''}>${b.amt?fmt(b.amt):'未入力'}</span></button>`}).join('')
     +'<button class="k add" id="addBox">＋ その他雑費を追加</button>';
@@ -299,6 +304,8 @@ $('next').onclick=()=>{view=addM(view,1);render()};
 
 autoFixed();render();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){autoFixed();render()}});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+let lt=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lt<350&&!e.target.closest('input'))e.preventDefault();lt=n},{passive:false});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
